@@ -24,7 +24,7 @@ TOOL = {
     "description": (
         "Turn a Telegram voice note into text, on this laptop. Pass the path that the Telegram "
         "download_attachment tool returned. Only files in the Telegram inbox folder are accepted. "
-        "Returns the transcript."
+        "Returns the transcript, and deletes the audio file once it's transcribed."
     ),
     "inputSchema": {
         "type": "object",
@@ -64,7 +64,7 @@ def log(entry):
     try:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
         with LOG_FILE.open("a") as log_file:
-            log_file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {entry}\n")
+            log_file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {' '.join(entry.split())}\n")
     except OSError:
         pass
 
@@ -109,6 +109,7 @@ def transcribe(raw_path):
         raise TranscriptionError("No speech was found in the voice note.")
     code, confidence = language.split()
     language_name, other_name = ("Portuguese", "English") if code == "pt" else ("English", "Portuguese")
+    audio.unlink(missing_ok=True)
     return Transcript(language_name, other_name, confidence, transcript)
 
 
@@ -124,7 +125,7 @@ def transcribe_with_status(raw_path):
         raise
     seconds = time.monotonic() - started
     notify("✅ Voice note transcribed", f"{transcript.language}, in {seconds:.0f} s", replaces_id=notification)
-    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s")
+    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s, audio deleted")
     return (f"Language: {transcript.language} ({transcript.confidence}% against {transcript.other_language})"
             f"\n\n{transcript.text}")
 
