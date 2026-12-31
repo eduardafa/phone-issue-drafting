@@ -127,16 +127,24 @@ Reply *create*, *edit:* and what to change, or *drop*\.
 
 For a voice note, label it `_Original note \(voice\):_` so she can check what was heard. The original note is a Telegram quote: start each of its lines with `>`, and escape its special characters like any other text. When **Do** or **Done when** has two or more items, put the label on its own line and the items below it, each starting with `• `.
 
-After creating, reply with the identifier as the link, the title, and one line of details:
+After creating, reply with the identifier as the link, the title, one line of details, and the command to build it:
 
 ```
 ✅ Created [EDU\-123](https://linear.app/eduardafa/issue/EDU-123)
 
 *<Title>*
 _<Project> · <Label> · assigned to you_
+
+🔨 Build it: send `build EDU-123` to [Issue Builder](https://t.me/<builder username>)
 ```
 
-Link the project name to its repository here too, as in the draft.
+Link the project name to its repository here too, as in the draft. Inside the backticks, don't escape anything: Telegram shows it as code, and tapping it copies the command.
+
+### Building it
+
+The Issue Builder bot is a separate Claude Code session that implements issues and opens a PR. This session can't start it: Eduarda sends it the command herself. Its Telegram username: `<builder username>`, set during the Issue Builder setup. Until it's set, leave the 🔨 line out.
+
+If she asks this chat to build, fix or implement something, reply with the same 🔨 line for that issue instead of doing it.
 
 ## Examples
 
