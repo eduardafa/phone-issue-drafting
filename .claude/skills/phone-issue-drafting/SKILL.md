@@ -84,6 +84,7 @@ Make the project name in the draft a link to its GitHub repository:
 | E-drum Practice Coach | https://github.com/eduardafa/e-drum-practice-coach |
 | Personal website | https://github.com/eduardafa/personal-website |
 | Action Watchdog | https://github.com/eduardafa/action-watchdog |
+| Phone issue drafting | https://github.com/eduardafa/phone-issue-drafting |
 
 For a project not in this table, use a GitHub link from the project's links in Linear if it has one. Otherwise show the project name as plain text. Never guess a repository URL.
 
