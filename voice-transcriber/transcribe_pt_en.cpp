@@ -51,15 +51,16 @@ static int fail(const char * message, whisper_context * ctx = nullptr) {
 }
 
 int main(int argc, char ** argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: %s MODEL SAMPLES_F32LE_16KHZ_MONO THREADS\n", argv[0]);
+    if (argc != 5) {
+        std::fprintf(stderr, "usage: %s GPU_MODEL CPU_MODEL SAMPLES_F32LE_16KHZ_MONO THREADS\n", argv[0]);
         return 2;
     }
-    const char * model_path = argv[1];
-    const int threads = std::stoi(argv[3]);
+    const char * gpu_model_path = argv[1];
+    const char * cpu_model_path = argv[2];
+    const int threads = std::stoi(argv[4]);
     whisper_log_set(discard_log, nullptr);
 
-    const std::vector<float> samples = read_samples(argv[2]);
+    const std::vector<float> samples = read_samples(argv[3]);
     if (samples.empty()) {
         return fail("No audio samples to transcribe.");
     }
@@ -69,7 +70,7 @@ int main(int argc, char ** argv) {
     whisper_context_params context_params = whisper_context_default_params();
     context_params.use_gpu = nvidia.found;
     context_params.gpu_device = nvidia.index;
-    whisper_context * ctx = whisper_init_from_file_with_params(model_path, context_params);
+    whisper_context * ctx = whisper_init_from_file_with_params(nvidia.found ? gpu_model_path : cpu_model_path, context_params);
     if (!ctx) {
         return fail("Couldn't load the speech model.");
     }
