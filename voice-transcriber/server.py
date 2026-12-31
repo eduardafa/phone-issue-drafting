@@ -52,7 +52,7 @@ def notify(summary, body, replaces_id=0, expire_ms=-1):
         result = subprocess.run(
             ["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
              "--object-path", "/org/freedesktop/Notifications",
-             "--method", "org.freedesktop.Notifications.Notify",
+             "--method", "org.freedesktop.Notifications.Notify", "--",
              "Issue Drafts", str(replaces_id), "audio-input-microphone", summary, body, "[]", "{}", str(expire_ms)],
             capture_output=True, text=True, timeout=5,
         )
