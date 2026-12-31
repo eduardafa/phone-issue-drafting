@@ -22,6 +22,7 @@ The session is locked down in `.claude/settings.json`. It can read Linear, creat
 | `start-telegram.sh` | Starts the session with the Telegram channel, and turns off link previews in the plugin |
 | `.mcp.json` | Registers the voice transcriber |
 | `voice-transcriber/` | A small MCP server and a whisper.cpp program that transcribe Portuguese or English voice notes locally |
+| `doctor.sh` | Checks that every part of the setup is in place, and says how to fix what isn't |
 | `SETUP.md` | Step-by-step setup |
 
 ## Voice notes
