@@ -13,7 +13,7 @@ from typing import NamedTuple
 HOME = Path.home()
 INBOX_DIR = Path(os.environ.get("TELEGRAM_INBOX_DIR", HOME / ".claude/channels/telegram/inbox")).resolve()
 WHISPER_DIR = Path(os.environ.get("WHISPER_DIR", HOME / ".local/share/whisper.cpp"))
-TRANSCRIBER = Path(__file__).resolve().parent / "build/transcribe-pt-en"
+TRANSCRIBER = Path(os.environ.get("VOICE_TRANSCRIBER", Path(__file__).resolve().parent / "build/transcribe-pt-en"))
 WHISPER_MODEL = Path(os.environ.get("WHISPER_MODEL", WHISPER_DIR / "models/ggml-small.bin"))
 WHISPER_GPU_MODEL = Path(os.environ.get("WHISPER_GPU_MODEL", WHISPER_DIR / "models/ggml-large-v3-turbo.bin"))
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
