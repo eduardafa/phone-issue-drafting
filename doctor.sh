@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 WHISPER_VERSION="v1.9.6"
 WHISPER_DIR="${WHISPER_DIR:-$HOME/.local/share/whisper.cpp}"
@@ -19,14 +19,21 @@ section() { printf '\n%s\n' "$1"; }
 json_query() { python3 -I -c "import json, sys; data = json.load(open(sys.argv[1])); print($2)" "$1" 2>/dev/null; }
 
 section "Tools"
-command -v claude >/dev/null 2>&1 && ok "Claude Code $(claude --version 2>/dev/null | cut -d' ' -f1)" \
-  || problem "Claude Code is missing" "Install it: https://code.claude.com"
+if command -v claude >/dev/null 2>&1; then
+  ok "Claude Code $(claude --version 2>/dev/null | cut -d' ' -f1)"
+else
+  problem "Claude Code is missing" "Install it: https://code.claude.com"
+fi
 if command -v bun >/dev/null 2>&1 || [ -x "$HOME/.bun/bin/bun" ]; then
   ok "Bun $(PATH="$HOME/.bun/bin:$PATH" bun --version)"
 else
   problem "Bun is missing" "curl -fsSL https://bun.sh/install | bash"
 fi
-command -v ffmpeg >/dev/null 2>&1 && ok "ffmpeg" || problem "ffmpeg is missing" "sudo apt install ffmpeg"
+if command -v ffmpeg >/dev/null 2>&1; then
+  ok "ffmpeg"
+else
+  problem "ffmpeg is missing" "sudo apt install ffmpeg"
+fi
 if python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
   ok "Python $(python3 -c 'import platform; print(platform.python_version())')"
 else
@@ -36,20 +43,29 @@ fi
 section "Speech to text"
 if [ -d "$WHISPER_DIR/.git" ]; then
   version="$(git -C "$WHISPER_DIR" describe --tags --exact-match 2>/dev/null || echo unknown)"
-  [ "$version" = "$WHISPER_VERSION" ] && ok "whisper.cpp $version" \
-    || problem "whisper.cpp is at $version, not $WHISPER_VERSION" "./voice-transcriber/install-whisper.sh"
+  if [ "$version" = "$WHISPER_VERSION" ]; then
+    ok "whisper.cpp $version"
+  else
+    problem "whisper.cpp is at $version, not $WHISPER_VERSION" "./voice-transcriber/install-whisper.sh"
+  fi
 else
   problem "whisper.cpp isn't installed" "./voice-transcriber/install-whisper.sh"
 fi
-[ -f "$WHISPER_DIR/build/bin/libwhisper.so" ] && ok "CPU build" \
-  || problem "The CPU build is missing" "./voice-transcriber/install-whisper.sh"
+if [ -f "$WHISPER_DIR/build/bin/libwhisper.so" ]; then
+  ok "CPU build"
+else
+  problem "The CPU build is missing" "./voice-transcriber/install-whisper.sh"
+fi
 
 nvidia_gpu=false
 if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
   nvidia_gpu=true
   ok "NVIDIA GPU: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
-  [ -f "$WHISPER_DIR/build-vulkan/bin/libwhisper.so" ] && ok "GPU build (Vulkan)" \
-    || heads_up "No GPU build, so voice notes run on the CPU" "sudo apt install libvulkan-dev glslc spirv-headers, then ./voice-transcriber/install-whisper.sh"
+  if [ -f "$WHISPER_DIR/build-vulkan/bin/libwhisper.so" ]; then
+    ok "GPU build (Vulkan)"
+  else
+    heads_up "No GPU build, so voice notes run on the CPU" "sudo apt install libvulkan-dev glslc spirv-headers, then ./voice-transcriber/install-whisper.sh"
+  fi
 else
   heads_up "No NVIDIA GPU found, so voice notes run on the CPU" "Fine as is. With an NVIDIA GPU, check the graphics mode isn't set to integrated."
 fi
@@ -80,14 +96,20 @@ else
   elif [ "$nvidia_gpu" = true ] && [ -f "$WHISPER_DIR/build-vulkan/bin/libwhisper.so" ] && [[ "$linked" != *build-vulkan* ]]; then
     heads_up "The transcriber is built for the CPU, though a GPU build exists" "./voice-transcriber/build.sh, then restart the bot"
   else
-    [[ "$linked" == *build-vulkan* ]] && ok "Transcriber (GPU build)" || ok "Transcriber (CPU build)"
+    if [[ "$linked" == *build-vulkan* ]]; then
+      ok "Transcriber (GPU build)"
+    else
+      ok "Transcriber (CPU build)"
+    fi
   fi
 fi
 
 section "Telegram"
-[ "$(json_query .claude/settings.local.json "data.get('enabledPlugins', {}).get('telegram@claude-plugins-official')")" = "True" ] \
-  && ok "Plugin enabled for this folder" \
-  || problem "The Telegram plugin isn't enabled here" "In Claude Code in this folder: /plugin install telegram@claude-plugins-official (local scope)"
+if [ "$(json_query .claude/settings.local.json "data.get('enabledPlugins', {}).get('telegram@claude-plugins-official')")" = "True" ]; then
+  ok "Plugin enabled for this folder"
+else
+  problem "The Telegram plugin isn't enabled here" "In Claude Code in this folder: /plugin install telegram@claude-plugins-official (local scope)"
+fi
 latest_plugin="$(find "$PLUGIN_CACHE" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -1)"
 if [ -z "$latest_plugin" ]; then
   problem "The Telegram plugin isn't downloaded" "/plugin install telegram@claude-plugins-official"
@@ -98,8 +120,11 @@ else
 fi
 if grep -q '^TELEGRAM_BOT_TOKEN=.' "$TELEGRAM_DIR/.env" 2>/dev/null; then
   mode="$(stat -c %a "$TELEGRAM_DIR/.env")"
-  [ "$mode" = "600" ] && ok "Bot token saved, readable only by you" \
-    || heads_up "Bot token saved, but other users can read the file (mode $mode)" "chmod 600 $TELEGRAM_DIR/.env"
+  if [ "$mode" = "600" ]; then
+    ok "Bot token saved, readable only by you"
+  else
+    heads_up "Bot token saved, but other users can read the file (mode $mode)" "chmod 600 $TELEGRAM_DIR/.env"
+  fi
 else
   problem "No bot token saved" "In Claude Code in this folder: /telegram:configure <token>"
 fi
@@ -114,11 +139,17 @@ else
 fi
 
 section "Session"
-[ "$(json_query "$HOME/.claude.json" "'linear' in data.get('mcpServers', {})")" = "True" ] && ok "Linear MCP server" \
-  || problem "Linear's MCP server isn't set up" "claude mcp add --transport http --scope user linear https://mcp.linear.app/mcp"
+if [ "$(json_query "$HOME/.claude.json" "'linear' in data.get('mcpServers', {})")" = "True" ]; then
+  ok "Linear MCP server"
+else
+  problem "Linear's MCP server isn't set up" "claude mcp add --transport http --scope user linear https://mcp.linear.app/mcp"
+fi
 denied="$(json_query .claude/settings.json "all(t in data['permissions']['deny'] for t in ('Bash', 'Edit', 'Write', 'WebFetch'))")"
-[ "$denied" = "True" ] && ok "Commands, file edits and web fetches are denied" \
-  || problem ".claude/settings.json doesn't deny Bash, Edit, Write and WebFetch" "Restore it from git: git checkout .claude/settings.json"
+if [ "$denied" = "True" ]; then
+  ok "Commands, file edits and web fetches are denied"
+else
+  problem ".claude/settings.json doesn't deny Bash, Edit, Write and WebFetch" "Restore it from git: git checkout .claude/settings.json"
+fi
 bot_pid="$(pgrep -f "claude --channels plugin:telegram" | head -1)"
 if [ -n "$bot_pid" ]; then
   ok "Bot running since $(ps -o lstart= -p "$bot_pid" | xargs)"
