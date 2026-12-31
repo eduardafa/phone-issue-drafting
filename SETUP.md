@@ -5,9 +5,9 @@ From a fresh laptop to a working bot. Linux (tested on Pop!_OS with COSMIC). Abo
 | Step | Rough time |
 |---|---|
 | 1–2. Clone, install Bun | 2 min |
-| 3–5. ffmpeg, whisper.cpp (CPU and GPU builds), models, transcriber | 15 min, mostly building and downloading |
-| 6–8. Bot, plugin, token | 5 min |
-| 9–10. Start, pair, test | 5 min |
+| 3–4. ffmpeg, whisper.cpp (CPU and GPU builds), models, transcriber | 15 min, mostly building and downloading |
+| 5–7. Bot, plugin, token | 5 min |
+| 8–9. Start, pair, test | 5 min |
 
 ## Before you start
 
@@ -49,72 +49,38 @@ It converts Telegram's voice notes (Ogg/Opus) for the speech model. It needs you
 sudo apt install ffmpeg
 ```
 
-## 4. Build whisper.cpp and download the speech models
+## 4. Install whisper.cpp, the speech models and the transcriber
 
-```
-git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git ~/.local/share/whisper.cpp
-cd ~/.local/share/whisper.cpp
-cmake -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF
-cmake --build build -j 6 --config Release --target whisper-cli
-sh ./models/download-ggml-model.sh small
-sha1sum models/ggml-small.bin
-```
-
-The checksum must be `55356645c2b361a969dfd0ef2c5a50d530afd8d5`, as listed in whisper.cpp's `models/README.md`. The model is 466 MiB and multilingual. This CPU build and `small` are the fallback when the GPU isn't available.
-
-Optional check, about 8 seconds:
-
-```
-./build/bin/whisper-cli -m models/ggml-small.bin -f samples/jfk.wav -nt
-```
-
-### With an NVIDIA GPU (recommended)
-
-On a GeForce GTX 1650, `small` runs about 6 times faster and `large-v3-turbo` about 12 times faster than on the CPU, which makes the larger, more accurate model practical. It uses Vulkan, which the NVIDIA driver already supports, so CUDA isn't needed. Install the build tools for it (needs your password):
+If the laptop has an NVIDIA GPU, install the Vulkan build tools first (needs your password). On a GeForce GTX 1650, `small` runs about 6 times faster and `large-v3-turbo` about 12 times faster than on the CPU. Vulkan works with the NVIDIA driver, so CUDA isn't needed.
 
 ```
 sudo apt install libvulkan-dev glslc spirv-headers
 ```
 
-Then build a second copy next to the CPU one, and download the larger model:
-
-```
-cd ~/.local/share/whisper.cpp
-cmake -B build-vulkan -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DGGML_VULKAN=ON
-cmake --build build-vulkan -j 6 --config Release --target whisper-cli
-sh ./models/download-ggml-model.sh large-v3-turbo
-sha1sum models/ggml-large-v3-turbo.bin
-```
-
-The checksum must be `4af2b29d7ec73d781377bfd1758ca957a807e941`. The model is 1.5 GiB.
-
-To check that the NVIDIA GPU is found (Vulkan lists the Intel graphics first; the transcriber picks the NVIDIA one by name):
-
-```
-./build-vulkan/bin/whisper-cli -m models/ggml-small.bin -f samples/jfk.wav -nt 2>&1 | grep "ggml_vulkan: [0-9]"
-```
-
-## 5. Build the transcriber
-
-Back in the repo:
+Then, in the repo:
 
 ```
 cd ~/Documents/github/personal-projects/phone-issue-drafting
-./voice-transcriber/build.sh
+./voice-transcriber/install-whisper.sh
 ```
 
-It builds `voice-transcriber/build/transcribe-pt-en`, which detects Portuguese or English and transcribes in that language. It builds against the GPU copy when there is one, then does one warm-up run: the NVIDIA driver compiles its shaders on the first run of a new build (about 13 s) and caches them, so a real voice note never waits for that.
+The script:
 
-Run it again after updating whisper.cpp.
+1. Clones whisper.cpp v1.9.6 into `~/.local/share/whisper.cpp`.
+2. Builds it for the CPU, and with Vulkan in `build-vulkan` when there's an NVIDIA GPU and the tools above are installed.
+3. Downloads `small` (466 MiB, the CPU fallback) and, with the GPU build, `large-v3-turbo` (1.5 GiB). It checks each model against the checksum listed in whisper.cpp's `models/README.md`, and deletes it and stops if one doesn't match.
+4. Builds `voice-transcriber/build/transcribe-pt-en` with `build.sh`, which detects Portuguese or English and transcribes in that language. It then does one warm-up run: the NVIDIA driver compiles its shaders on the first run of a new build (about 13 s) and caches them, so a real voice note never waits for that.
 
-## 6. Create the Telegram bot
+It skips whatever is already done, so it's safe to run again. A second run takes about 7 seconds. Run `./voice-transcriber/build.sh` alone after updating whisper.cpp.
+
+## 5. Create the Telegram bot
 
 1. In Telegram, search for **BotFather** (the one with the blue checkmark) and tap **Start**.
 2. Send `/newbot`.
 3. Name: `Issue Drafts`. Username: anything unique ending in `bot`.
-4. Copy the token it sends. It's a password: only paste it in step 8.
+4. Copy the token it sends. It's a password: only paste it in step 7.
 
-## 7. Install the Telegram plugin
+## 6. Install the Telegram plugin
 
 In the repo folder, start Claude Code and install the plugin:
 
@@ -125,7 +91,7 @@ claude
 
 Pick **local** scope, so only this folder loads it, and wait for `Plugin is now active.`
 
-## 8. Save the token
+## 7. Save the token
 
 Still in that session:
 
@@ -135,7 +101,7 @@ Still in that session:
 
 It's saved to `~/.claude/channels/telegram/.env`, outside the repo. Then `/exit`.
 
-## 9. Start the bot and pair your account
+## 8. Start the bot and pair your account
 
 ```
 ./start-telegram.sh
@@ -156,7 +122,7 @@ The script adds Bun to the PATH, turns off link previews in the plugin, and star
 
 Keep this terminal open. It is the bot.
 
-## 10. Test it
+## 9. Test it
 
 1. **Text note:** send `drums: on my phone the notation strip gets cut off on the right`. A draft should arrive shortly. Reply `drop`, and check that nothing was created in Linear.
 2. **Voice note:** in the bot chat, with the message box empty, tap the camera icon at the bottom right once to switch to the 🎤, then hold it and speak. The bot reacts with 👀, a desktop notification shows "🎙️ Transcribing voice note", and the draft shows the transcript as *Original note (voice)*. A 40-second note takes a few seconds on the GPU, or about 15 seconds on the CPU.
