@@ -26,7 +26,7 @@ The session is locked down in `.claude/settings.json`. It can read Linear, creat
 
 ## Voice notes
 
-Audio never leaves the laptop, and each file is deleted as soon as it's transcribed. If transcription fails, the file is kept so it can be retried. `voice-transcriber/transcribe_pt_en.cpp` uses whisper.cpp's language detection but only compares Portuguese and English, then transcribes in the more likely of the two. A desktop notification shows while the model runs.
+Audio never leaves the laptop, and each file is deleted as soon as it's transcribed. If transcription fails, the file is kept so it can be retried. `voice-transcriber/transcribe_pt_en.cpp` uses whisper.cpp's language detection but only compares Portuguese and English, then transcribes in the more likely of the two. With an NVIDIA GPU it uses `large-v3-turbo` through Vulkan (about 4 s for a 23 s note); without one, `small` on the CPU (about 10 s). A desktop notification shows while the model runs.
 
 ## Setup
 

@@ -1,3 +1,4 @@
+#include "ggml-backend.h"
 #include "whisper.h"
 
 #include <cstdio>
@@ -20,6 +21,27 @@ static std::vector<float> read_samples(const char * path) {
     return samples;
 }
 
+struct GpuChoice {
+    bool found;
+    int index;
+};
+
+static GpuChoice find_nvidia_gpu() {
+    int gpu_index = 0;
+    for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+        ggml_backend_dev_t device = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(device);
+        if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) {
+            continue;
+        }
+        if (std::string(ggml_backend_dev_description(device)).find("NVIDIA") != std::string::npos) {
+            return {true, gpu_index};
+        }
+        ++gpu_index;
+    }
+    return {false, 0};
+}
+
 static int fail(const char * message, whisper_context * ctx = nullptr) {
     std::fprintf(stderr, "%s\n", message);
     if (ctx) {
@@ -29,21 +51,26 @@ static int fail(const char * message, whisper_context * ctx = nullptr) {
 }
 
 int main(int argc, char ** argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: %s MODEL SAMPLES_F32LE_16KHZ_MONO THREADS\n", argv[0]);
+    if (argc != 5) {
+        std::fprintf(stderr, "usage: %s GPU_MODEL CPU_MODEL SAMPLES_F32LE_16KHZ_MONO THREADS\n", argv[0]);
         return 2;
     }
-    const char * model_path = argv[1];
-    const int threads = std::stoi(argv[3]);
+    const char * gpu_model_path = argv[1];
+    const char * cpu_model_path = argv[2];
+    const int threads = std::stoi(argv[4]);
     whisper_log_set(discard_log, nullptr);
 
-    const std::vector<float> samples = read_samples(argv[2]);
+    const std::vector<float> samples = read_samples(argv[3]);
     if (samples.empty()) {
         return fail("No audio samples to transcribe.");
     }
     const int n_samples = static_cast<int>(samples.size());
 
-    whisper_context * ctx = whisper_init_from_file_with_params(model_path, whisper_context_default_params());
+    const GpuChoice nvidia = find_nvidia_gpu();
+    whisper_context_params context_params = whisper_context_default_params();
+    context_params.use_gpu = nvidia.found;
+    context_params.gpu_device = nvidia.index;
+    whisper_context * ctx = whisper_init_from_file_with_params(nvidia.found ? gpu_model_path : cpu_model_path, context_params);
     if (!ctx) {
         return fail("Couldn't load the speech model.");
     }
@@ -76,7 +103,8 @@ int main(int argc, char ** argv) {
         return fail("Transcription failed.", ctx);
     }
 
-    std::printf("%s %.0f\n", language, 100.0f * (portuguese_share > 0.5f ? portuguese_share : 1.0f - portuguese_share));
+    std::printf("%s %.0f %s\n", language, 100.0f * (portuguese_share > 0.5f ? portuguese_share : 1.0f - portuguese_share),
+                nvidia.found ? "gpu" : "cpu");
     const int n_segments = whisper_full_n_segments(ctx);
     for (int i = 0; i < n_segments; ++i) {
         std::printf("%s", whisper_full_get_segment_text(ctx, i));

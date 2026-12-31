@@ -15,6 +15,7 @@ INBOX_DIR = Path(os.environ.get("TELEGRAM_INBOX_DIR", HOME / ".claude/channels/t
 WHISPER_DIR = Path(os.environ.get("WHISPER_DIR", HOME / ".local/share/whisper.cpp"))
 TRANSCRIBER = Path(__file__).resolve().parent / "build/transcribe-pt-en"
 WHISPER_MODEL = Path(os.environ.get("WHISPER_MODEL", WHISPER_DIR / "models/ggml-small.bin"))
+WHISPER_GPU_MODEL = Path(os.environ.get("WHISPER_GPU_MODEL", WHISPER_DIR / "models/ggml-large-v3-turbo.bin"))
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
 THREADS = str(max(1, min(6, (os.cpu_count() or 2) - 1)))
 LOG_FILE = HOME / ".local/state/phone-issue-drafting/transcriber.log"
@@ -42,6 +43,7 @@ class Transcript(NamedTuple):
     language: str
     other_language: str
     confidence: str
+    processor: str
     text: str
 
 
@@ -102,15 +104,16 @@ def transcribe(raw_path):
         samples = Path(work_dir) / "note.f32"
         run([ffmpeg, "-nostdin", "-loglevel", "error", "-i", str(audio), "-ar", "16000", "-ac", "1",
              "-f", "f32le", str(samples)], timeout=60)
-        result = run([str(TRANSCRIBER), str(WHISPER_MODEL), str(samples), THREADS], timeout=180)
+        gpu_model = WHISPER_GPU_MODEL if WHISPER_GPU_MODEL.is_file() else WHISPER_MODEL
+        result = run([str(TRANSCRIBER), str(gpu_model), str(WHISPER_MODEL), str(samples), THREADS], timeout=180)
     language, _, transcript = result.stdout.partition("\n")
     transcript = " ".join(transcript.split())
     if not transcript:
         raise TranscriptionError("No speech was found in the voice note.")
-    code, confidence = language.split()
+    code, confidence, processor = language.split()
     language_name, other_name = ("Portuguese", "English") if code == "pt" else ("English", "Portuguese")
     audio.unlink(missing_ok=True)
-    return Transcript(language_name, other_name, confidence, transcript)
+    return Transcript(language_name, other_name, confidence, processor.upper(), transcript)
 
 
 def transcribe_with_status(raw_path):
@@ -124,8 +127,8 @@ def transcribe_with_status(raw_path):
         log(f"failed after {seconds:.1f} s: {error}")
         raise
     seconds = time.monotonic() - started
-    notify("✅ Voice note transcribed", f"{transcript.language}, in {seconds:.0f} s", replaces_id=notification)
-    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s, audio deleted")
+    notify("✅ Voice note transcribed", f"{transcript.language}, in {seconds:.0f} s on the {transcript.processor}", replaces_id=notification)
+    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s on the {transcript.processor}, audio deleted")
     return (f"Language: {transcript.language} ({transcript.confidence}% against {transcript.other_language})"
             f"\n\n{transcript.text}")
 
