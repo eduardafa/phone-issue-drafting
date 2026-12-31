@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_telegram_telegram",
+      "mcp__plugin_discord_discord",
+      "mcp__linear__GetCurrentUser",
+      "mcp__linear__ListTeams",
+      "mcp__linear__ListProjects",
+      "mcp__linear__ListIssues",
+      "mcp__linear__ListIssueLabels",
+      "mcp__linear__SearchEntities",
+      "mcp__linear__RetrieveEntities",
+      "mcp__linear__CreateIssue",
+      "mcp__linear__PostComment"
+    ],
+    "deny": [
+      "Bash",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "WebFetch"
+    ]
+  }
+}
