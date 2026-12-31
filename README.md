@@ -31,3 +31,7 @@ Audio never leaves the laptop, and each file is deleted as soon as it's transcri
 ## Setup
 
 See [SETUP.md](SETUP.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
