@@ -1,118 +1,164 @@
-# Setup: phone issue drafting on Telegram
+# Setup
 
-Linear: EDU-189 (this setup), EDU-190 (drafting rules), EDU-191 (trial), EDU-192 (Discord, later).
+From a fresh laptop to a working bot. Linux (tested on Pop!_OS with COSMIC). About 30 minutes in total, most of it waiting for builds and downloads.
 
-Already done:
+| Step | Rough time |
+|---|---|
+| 1–2. Clone, install Bun | 2 min |
+| 3–5. ffmpeg, whisper.cpp, model, transcriber | 10 min, mostly building and downloading |
+| 6–8. Bot, plugin, token | 5 min |
+| 9–10. Start, pair, test | 5 min |
 
-* The drafting rules: `.claude/skills/phone-issue-drafting/SKILL.md`
-* This folder, with `CLAUDE.md` (what the session is for) and `start-telegram.sh`
+## Before you start
 
-About 10 minutes of steps only you can do:
+* **Claude Code**, signed in with a Claude subscription (Pro, Max or Ultra). Channels runs on the subscription, so there's no API bill.
+* **Linear's MCP server** added to Claude Code for your user, and signed in:
 
-## 1. Install Bun
+  ```
+  claude mcp add --transport http --scope user linear https://mcp.linear.app/mcp
+  ```
 
-The Telegram plugin is a Bun script. No `sudo` needed:
+  Then run `/mcp` inside Claude Code and sign in to Linear.
+* **Telegram** on your phone.
+* Build tools: `git`, `cmake`, `make`, `g++`, and Python 3.9 or newer.
+
+## 1. Clone the repo
+
+```
+git clone git@github.com:eduardafa/phone-issue-drafting.git ~/Documents/github/personal-projects/phone-issue-drafting
+cd ~/Documents/github/personal-projects/phone-issue-drafting
+```
+
+`.mcp.json` expects the repo at that path. If you clone it elsewhere, change the path in `.mcp.json`.
+
+## 2. Install Bun
+
+The Telegram plugin runs on Bun. No `sudo` needed:
 
 ```
 curl -fsSL https://bun.sh/install | bash
 ```
 
-Open a new terminal afterward, and check with `bun --version`.
+Open a new terminal and check with `bun --version`.
 
-## 2. Create the bot
+## 3. Install ffmpeg
 
-In Telegram, open **@BotFather**, send `/newbot` and follow the questions. Copy the token it gives you. Don't paste it anywhere except step 4.
-
-## 3. Install the plugin
-
-Start Claude Code in this folder and run:
+It converts Telegram's voice notes (Ogg/Opus) for the speech model. It needs your password, so run it in your own terminal:
 
 ```
+sudo apt install ffmpeg
+```
+
+## 4. Build whisper.cpp and download the speech model
+
+```
+git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git ~/.local/share/whisper.cpp
+cd ~/.local/share/whisper.cpp
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF
+cmake --build build -j 6 --config Release --target whisper-cli
+sh ./models/download-ggml-model.sh small
+sha1sum models/ggml-small.bin
+```
+
+The checksum must be `55356645c2b361a969dfd0ef2c5a50d530afd8d5`, as listed in whisper.cpp's `models/README.md`. The model is 466 MiB and multilingual.
+
+Optional check, about 8 seconds:
+
+```
+./build/bin/whisper-cli -m models/ggml-small.bin -f samples/jfk.wav -nt
+```
+
+## 5. Build the transcriber
+
+Back in the repo:
+
+```
+cd ~/Documents/github/personal-projects/phone-issue-drafting
+./voice-transcriber/build.sh
+```
+
+It builds `voice-transcriber/build/transcribe-pt-en`, which detects Portuguese or English and transcribes in that language. Run it again after updating whisper.cpp.
+
+## 6. Create the Telegram bot
+
+1. In Telegram, search for **BotFather** (the one with the blue checkmark) and tap **Start**.
+2. Send `/newbot`.
+3. Name: `Issue Drafts`. Username: anything unique ending in `bot`.
+4. Copy the token it sends. It's a password: only paste it in step 8.
+
+## 7. Install the Telegram plugin
+
+In the repo folder, start Claude Code and install the plugin:
+
+```
+claude
 /plugin install telegram@claude-plugins-official
 ```
 
-Pick **local** scope (only this folder, only you) and wait for `Plugin is now active.`
+Pick **local** scope, so only this folder loads it, and wait for `Plugin is now active.`
 
-## 4. Save the token
+## 8. Save the token
 
-Still in Claude Code:
+Still in that session:
 
 ```
 /telegram:configure <token>
 ```
 
-It's saved to `~/.claude/channels/telegram/.env`, outside any repo.
+It's saved to `~/.claude/channels/telegram/.env`, outside the repo. Then `/exit`.
 
-## 5. Allow the tools the session needs
-
-The session must create tickets without asking for approval in the terminal, because you'll be on your phone. Your approval happens in the chat instead. Create `.claude/settings.json` in this folder:
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "mcp__plugin_telegram_telegram",
-      "mcp__plugin_discord_discord",
-      "mcp__linear__GetCurrentUser",
-      "mcp__linear__ListTeams",
-      "mcp__linear__ListProjects",
-      "mcp__linear__ListIssues",
-      "mcp__linear__ListIssueLabels",
-      "mcp__linear__SearchEntities",
-      "mcp__linear__RetrieveEntities",
-      "mcp__linear__CreateIssue",
-      "mcp__linear__PostComment"
-    ],
-    "deny": ["Bash", "Edit", "Write", "NotebookEdit", "WebFetch"]
-  }
-}
-```
-
-The `deny` list means the session can't run commands or change files, whatever a chat message says. The two plugin names are a best guess at how Claude Code names those tools. If the session still asks before replying on Telegram, choose "always allow" once.
-
-## 6. Start the session and pair your account
+## 9. Start the bot and pair your account
 
 ```
 ./start-telegram.sh
 ```
 
-Then, in Claude Code:
+The script adds Bun to the PATH, turns off link previews in the plugin, and starts Claude Code with the Telegram channel.
 
-```
-/mcp reconnect plugin:telegram:telegram
-```
+1. Type `/mcp` and check that **telegram**, **linear** and **voice-transcriber** are connected. If telegram isn't, run `/mcp reconnect plugin:telegram:telegram`.
+2. Send any message to your bot. It replies with a 6-character code.
+3. In Claude Code:
 
-Send any message to your bot. It replies with a pairing code. In Claude Code:
+   ```
+   /telegram:access pair <code>
+   /telegram:access policy allowlist
+   ```
 
-```
-/telegram:access pair <code>
-/telegram:access policy allowlist
-```
+   The allowlist means only your account reaches the bot.
 
-The allowlist means only your account reaches the session.
+Keep this terminal open. It is the bot.
 
-## 7. Try it
+## 10. Test it
 
-Send the bot a real note, for example: "on my phone the notation strip gets cut off on the right". You should get a draft back. Reply `no` to the first one, to check that nothing gets created.
+1. **Text note:** send `drums: on my phone the notation strip gets cut off on the right`. A draft should arrive shortly. Reply `drop`, and check that nothing was created in Linear.
+2. **Voice note:** in the bot chat, with the message box empty, tap the camera icon at the bottom right once to switch to the 🎤, then hold it and speak. The bot reacts with 👀, a desktop notification shows "🎙️ Transcribing voice note", and the draft shows the transcript as *Original note (voice)*. A 40-second note takes about 15 seconds to transcribe.
+3. **Create:** send a note you actually want tracked, and reply `create`. The bot answers with a link to the new issue, assigned to you.
 
-## 8. Voice notes (EDU-193)
+If the terminal asks for permission at any step, the allow list in `.claude/settings.json` is missing a tool. Approve it once, then add the tool's name to the list, so the bot doesn't stall when you're away.
 
-Voice notes are turned into text on this laptop. Nothing is sent to an outside service.
+## How it's locked down
 
-* whisper.cpp v1.9.6 is built in `~/.local/share/whisper.cpp`, with the `small` multilingual model (466 MB).
-* `voice-transcriber/transcribe_pt_en.cpp` uses whisper.cpp's language detection but only compares Portuguese and English, then transcribes in the winner. Build it with `voice-transcriber/build.sh` (again after updating whisper.cpp).
-* ffmpeg converts Telegram's audio for whisper.cpp: `sudo apt install ffmpeg`.
-* `voice-transcriber/server.py` is a small MCP server with one tool, `transcribe_voice_note`. It only reads files from the Telegram inbox folder, `~/.claude/channels/telegram/inbox`.
-* `.mcp.json` registers it, and `.claude/settings.json` allows only that one tool. Running commands and editing files stay blocked.
+`.claude/settings.json` allows only what the bot needs: the Telegram plugin, reading Linear, creating issues and comments, and the voice transcriber. It always denies running commands, editing files and fetching web pages, whatever a message says. Never start it with `--dangerously-skip-permissions`.
 
-A note of about 10 seconds takes about 8 seconds to transcribe.
+## Voice notes
 
-While the model runs, a desktop notification says "🎙️ Transcribing voice note", then changes to "✅ Voice note transcribed" (or "❌" with the reason). Each run is logged, without the transcript, in `~/.local/state/phone-issue-drafting/transcriber.log`. Follow it live with `tail -f ~/.local/state/phone-issue-drafting/transcriber.log`.
+* Audio never leaves the laptop.
+* The transcriber only reads files from `~/.claude/channels/telegram/inbox`, up to 20 MB.
+* Each run is logged, without the transcript, in `~/.local/state/phone-issue-drafting/transcriber.log`. To watch it live: `tail -f ~/.local/state/phone-issue-drafting/transcriber.log`.
+* To try another model, download it with `download-ggml-model.sh` and set `WHISPER_MODEL` to its path in `.mcp.json` (under `"env"`). `large-v3-turbo` is more accurate and slower. `base` is faster and makes more mistakes.
+
+## Troubleshooting
+
+| What you see | Why, and what to do |
+|---|---|
+| The bot doesn't reply | The terminal isn't running, or it's waiting for a permission prompt. Check the terminal. |
+| A 👎 or 👍 reaction does nothing | The plugin doesn't receive reactions. Send the emoji or a word as a message. |
+| Only a camera icon, no 🎤 | Tap the camera once to switch modes. |
+| "Couldn't turn off link previews" at start | A plugin update changed its code. The bot works, but messages show previews. |
+| "The transcriber isn't built" | Run `./voice-transcriber/build.sh`. |
+| "ffmpeg is not installed" | `sudo apt install ffmpeg`. |
 
 ## Keep in mind
 
-* `start-telegram.sh` turns off link previews in the Telegram plugin each time it starts, because the plugin has no setting for it. After a plugin update, the next start applies it again. If it prints "Couldn't turn off link previews", the plugin's code changed: the bot still works, but messages show previews.
-
-* Notes only arrive while the session runs, so the terminal has to stay open.
-* Don't start it with `--dangerously-skip-permissions`. The narrow allow list above is enough.
-* Channels are a research preview, so commands may change. Docs: https://code.claude.com/docs/en/channels
+* Notes only arrive while the bot's terminal is open.
+* Channels is a research preview, so commands may change. Docs: https://code.claude.com/docs/en/channels
