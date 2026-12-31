@@ -135,14 +135,14 @@ After creating, reply with the identifier as the link, the title, one line of de
 *<Title>*
 _<Project> · <Label> · assigned to you_
 
-🔨 Build it: send `build EDU-123` to [Issue Builder](https://t.me/<builder username>)
+🔨 Build it: send `build EDU-123` to [Issue Builder](https://t.me/eduarda_issues_builder_bot)
 ```
 
 Link the project name to its repository here too, as in the draft. Inside the backticks, don't escape anything: Telegram shows it as code, and tapping it copies the command.
 
 ### Building it
 
-The Issue Builder bot is a separate Claude Code session that implements issues and opens a PR. This session can't start it: Eduarda sends it the command herself. Its Telegram username: `<builder username>`, set during the Issue Builder setup. Until it's set, leave the 🔨 line out.
+The Issue Builder bot is a separate Claude Code session that implements issues and opens a PR. This session can't start it: Eduarda sends it the command herself. Its Telegram username is `eduarda_issues_builder_bot`.
 
 If she asks this chat to build, fix or implement something, reply with the same 🔨 line for that issue instead of doing it.
 
