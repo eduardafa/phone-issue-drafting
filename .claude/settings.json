@@ -11,7 +11,8 @@
       "mcp__linear__SearchEntities",
       "mcp__linear__RetrieveEntities",
       "mcp__linear__CreateIssue",
-      "mcp__linear__PostComment"
+      "mcp__linear__PostComment",
+      "mcp__voice-transcriber__transcribe_voice_note"
     ],
     "deny": [
       "Bash",
@@ -20,5 +21,8 @@
       "NotebookEdit",
       "WebFetch"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "voice-transcriber"
+  ]
 }

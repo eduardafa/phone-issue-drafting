@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "voice-transcriber": {
+      "command": "python3",
+      "args": [
+        "-I",
+        "${HOME}/Documents/github/personal-projects/phone-issue-drafting/voice-transcriber/server.py"
+      ]
+    }
+  }
+}
