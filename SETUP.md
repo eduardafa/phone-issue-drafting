@@ -164,6 +164,14 @@ Keep this terminal open. It is the bot.
 
 If the terminal asks for permission at any step, the allow list in `.claude/settings.json` is missing a tool. Approve it once, then add the tool's name to the list, so the bot doesn't stall when you're away.
 
+## Check everything
+
+```
+./doctor.sh
+```
+
+It checks every part in about 3 seconds: the tools, whisper.cpp and its builds, the models and their checksums, the transcriber, the Telegram plugin, the token, the allowlist, Linear, the permissions, and whether the bot is running. Each problem comes with a fix to try. It never prints the token or your Telegram ID. Run it after an update, or whenever the bot misbehaves.
+
 ## How it's locked down
 
 `.claude/settings.json` allows only what the bot needs: the Telegram plugin, reading Linear, creating issues and comments, and the voice transcriber. It always denies running commands, editing files and fetching web pages, whatever a message says. Never start it with `--dangerously-skip-permissions`.
@@ -180,6 +188,7 @@ If the terminal asks for permission at any step, the allow list in `.claude/sett
 
 | What you see | Why, and what to do |
 |---|---|
+| Anything not working | Run `./doctor.sh` first: it usually names the missing part. |
 | The bot doesn't reply | The terminal isn't running, or it's waiting for a permission prompt. Check the terminal. |
 | A 👎 or 👍 reaction does nothing | The plugin doesn't receive reactions. Send the emoji or a word as a message. |
 | Only a camera icon, no 🎤 | Tap the camera once to switch modes. |
