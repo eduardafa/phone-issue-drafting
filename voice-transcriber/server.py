@@ -42,6 +42,7 @@ class Transcript(NamedTuple):
     language: str
     other_language: str
     confidence: str
+    processor: str
     text: str
 
 
@@ -107,9 +108,9 @@ def transcribe(raw_path):
     transcript = " ".join(transcript.split())
     if not transcript:
         raise TranscriptionError("No speech was found in the voice note.")
-    code, confidence = language.split()
+    code, confidence, processor = language.split()
     language_name, other_name = ("Portuguese", "English") if code == "pt" else ("English", "Portuguese")
-    return Transcript(language_name, other_name, confidence, transcript)
+    return Transcript(language_name, other_name, confidence, processor.upper(), transcript)
 
 
 def transcribe_with_status(raw_path):
@@ -123,8 +124,8 @@ def transcribe_with_status(raw_path):
         log(f"failed after {seconds:.1f} s: {error}")
         raise
     seconds = time.monotonic() - started
-    notify("✅ Voice note transcribed", f"{transcript.language}, in {seconds:.0f} s", replaces_id=notification)
-    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s")
+    notify("✅ Voice note transcribed", f"{transcript.language}, in {seconds:.0f} s on the {transcript.processor}", replaces_id=notification)
+    log(f"transcribed {transcript.language} ({transcript.confidence}%) in {seconds:.1f} s on the {transcript.processor}")
     return (f"Language: {transcript.language} ({transcript.confidence}% against {transcript.other_language})"
             f"\n\n{transcript.text}")
 
